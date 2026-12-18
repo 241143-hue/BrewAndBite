@@ -1,0 +1,32 @@
+@inherits LayoutComponentBase
+<div class="admin-frame">
+    <aside class="admin-sidebar">
+        <a href="/admin" class="brand"><span class="brand-icon"><i data-lucide="coffee"></i></span><span>Brew <em>&amp;</em> Bite</span></a>
+        <nav aria-label="Admin navigation">
+            <NavLink href="/admin" Match="NavLinkMatch.All"><i data-lucide="layout-dashboard"></i> Overview</NavLink>
+            <NavLink href="/admin/orders"><i data-lucide="clipboard-list"></i> Orders</NavLink>
+            <NavLink href="/admin/payments"><i data-lucide="credit-card"></i> Payments</NavLink>
+            <NavLink href="/admin/reports"><i data-lucide="chart-column"></i> Reports</NavLink>
+            <AuthorizeView Roles="Admin"><Authorized>
+                <NavLink href="/admin/products"><i data-lucide="package"></i> Products</NavLink>
+                <NavLink href="/admin/categories"><i data-lucide="tags"></i> Categories</NavLink>
+                <NavLink href="/admin/customers"><i data-lucide="users-round"></i> Customers</NavLink>
+                <NavLink href="/admin/coupons"><i data-lucide="ticket-percent"></i> Coupons</NavLink>
+                <NavLink href="/admin/settings"><i data-lucide="settings"></i> Settings</NavLink>
+                <NavLink href="/admin/activity"><i data-lucide="history"></i> Activity</NavLink>
+            </Authorized></AuthorizeView>
+        </nav>
+        <a href="/" class="shop-link"><i data-lucide="arrow-up-right"></i> View storefront</a>
+    </aside>
+    <main class="admin-main">
+        <header class="admin-top">
+            <a href="/admin">Café management</a>
+            <nav aria-label="Storefront navigation">
+                <a href="/">Home</a><a href="/menu">Our Menu</a><a href="/#about">Our Story</a>
+                <a href="/dashboard">My Account</a><a href="/admin/profile">My Profile</a>
+            </nav>
+        </header>
+        <Toast />
+        <div class="admin-content">@Body</div>
+    </main>
+</div>

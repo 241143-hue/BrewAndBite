@@ -1,0 +1,28 @@
+<form method="post" action="/actions/cart/@Item.Id" class="quantity-form" data-cart-form>
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+    @if(Quantity==0)
+    {
+        <input type="hidden" name="add" value="true" />
+        <button class="button button-dark full" name="quantity" value="1" data-cart-control="add" aria-label="Add to cart — @Item.Name">Add to cart</button>
+    }
+    else
+    {
+        <div class="quantity-controls" role="group" aria-label="Quantity for @Item.Name">
+            <button type="submit" name="quantity" value="@(Quantity-1)" data-cart-control="decrease" disabled="@(!CanRemove && Quantity==1)" aria-label="Decrease quantity for @Item.Name">−</button>
+            <span aria-label="@Quantity in cart">@Quantity</span>
+            <button type="submit" name="quantity" value="@(Quantity+1)" data-cart-control="increase" disabled="@(!Item.InStock || Quantity>=Math.Min(99,Item.Stock))" aria-label="Increase quantity for @Item.Name">+</button>
+        </div>
+        @if(ShowRemove)
+        {
+            <button class="link-button quantity-remove" type="submit" name="quantity" value="0" data-cart-control="remove" aria-label="Remove @Item.Name">Remove</button>
+        }
+    }
+</form>
+@code {
+    [Parameter,EditorRequired] public Product Item {get;set;}=default!;
+    [Parameter] public int Quantity {get;set;}
+    [Parameter,EditorRequired] public string ReturnUrl {get;set;}="/cart";
+    [Parameter] public bool CanRemove {get;set;}
+    [Parameter] public bool ShowRemove {get;set;}
+}

@@ -1,0 +1,29 @@
+@page "/admin/customers/{Id:int}"
+@attribute [Authorize(Roles="Admin")]
+@inject AccountRepository Accounts
+@inject OrderRepository Orders
+@inject NavigationManager Nav
+<PageTitle>Customer profile — Brew &amp; Bite Admin</PageTitle>
+<a class="text-link back" href="/admin/customers"><i data-lucide="arrow-left"></i> Customers</a>
+@if(customer is { Role:"Customer" } c)
+{
+    <div class="section-heading"><h1>@c.Name</h1><StatusBadge Value="@(c.Enabled?"Enabled":"Disabled")" /></div>
+    <div class="panel mb-4"><h2>Contact details</h2><p>@c.Email<br />@c.Phone</p>
+        <form method="post" action="/manage/customer/@Id/access" data-confirm="Change this customer's account access?"><AntiforgeryToken />
+            <input type="hidden" name="enabled" value="@(c.Enabled?"false":"true")" /><button class="button button-outline">@(c.Enabled?"Disable account":"Enable account")</button>
+        </form>
+    </div>
+    <div class="panel mb-4"><h2>Order history</h2><OrdersTable Rows="orders" Management="true" /></div>
+    <div class="panel"><h2>Payment history</h2><PaymentsTable Rows="orders" Management="true" /></div>
+}
+@code {
+    [Parameter] public int Id {get;set;}
+    private Account? customer;
+    private List<OrderRow> orders=[];
+    protected override async Task OnParametersSetAsync()
+    {
+        customer=await Accounts.Find(Id);
+        if(customer?.Role!="Customer"){Nav.NotFound();return;}
+        orders=await Orders.List(Id);
+    }
+}

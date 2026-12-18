@@ -1,0 +1,15 @@
+@page "/admin/activity"
+@attribute [Authorize(Roles="Admin")]
+@inject AdminRepository Admin
+<PageTitle>Activity log — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Activity log</h1></div>
+<article class="panel">
+    @if(entries.Count==0){<p class="muted">No admin activity has been recorded.</p>}
+    else{<div class="table-responsive"><table class="cafe-table"><thead><tr><th>Date (UTC)</th><th>User</th><th>Action</th></tr></thead>
+        <tbody>@foreach(var e in entries){<tr><td>@e.At.ToString("yyyy-MM-dd HH:mm")</td><td>@e.Name</td><td>@e.Action</td></tr>}</tbody>
+    </table></div>}
+</article>
+@code {
+    private List<Activity> entries=[];
+    protected override async Task OnInitializedAsync()=>entries=await Admin.Activity();
+}

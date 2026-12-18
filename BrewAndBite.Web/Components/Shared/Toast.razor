@@ -1,0 +1,23 @@
+@inject IHttpContextAccessor Http
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionaryFactory Temp
+@if(!string.IsNullOrEmpty(message))
+{
+    <div class="feedback @(error?"feedback-error":"")" role="@(error?"alert":"status")" data-toast>
+        <i data-lucide="@(error?"circle-alert":"circle-check")"></i><span>@message</span>
+        <button type="button" aria-label="Dismiss" data-dismiss><i data-lucide="x"></i></button>
+    </div>
+}
+@code {
+    private string? message;
+    private bool error;
+    protected override void OnInitialized()
+    {
+        if(Http.HttpContext is not { } context || context.Response.HasStarted) return;
+        var values=Temp.GetTempData(context);
+        var problem=values["Error"] as string;
+        var success=values["Success"] as string;
+        error=problem is not null;
+        message=problem ?? success;
+        if(message is not null) values.Save();
+    }
+}

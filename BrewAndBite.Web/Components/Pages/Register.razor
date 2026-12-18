@@ -1,0 +1,37 @@
+@page "/register"
+@inject FirebaseAuthSettings Firebase
+@inject IHttpContextAccessor Http
+@inject NavigationManager Navigation
+<PageTitle>Create Account — Brew &amp; Bite</PageTitle>
+<section class="shell section account-shell">
+    <div class="account-art"><p class="eyebrow">BREW &amp; BITE</p><h2>Make yourself at home.</h2></div>
+    <div class="account-card">
+        <p class="eyebrow">MY ACCOUNT</p><h1>Create Account</h1>
+        @if(!Firebase.Ready){<p class="empty">Account registration is temporarily unavailable.</p>}
+        else
+        {
+            <form method="post" action="/auth/register" data-auth="register" @attributes="Firebase.BrowserAttributes">
+                <AntiforgeryToken />
+                <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                <label>Full name<input type="text" data-full-name autocomplete="name" maxlength="100" required /></label>
+                <label>Email address<input type="email" data-email autocomplete="email" maxlength="320" required /></label>
+                <label>Phone number<input id="register-phone" type="tel" data-phone data-validate-phone autocomplete="tel" maxlength="30" required /></label>
+                <PasswordField Id="register-password" Autocomplete="new-password" Minimum="6" HintId="password-hint" />
+                <p id="password-hint" class="auth-hint">Use at least 6 characters.</p>
+                <PasswordField Id="register-confirm-password" Label="Confirm password" Autocomplete="new-password" Minimum="6" Confirmation="true" />
+                <div data-auth-message role="status" aria-live="polite"></div>
+                <noscript><p class="field-error">Enable JavaScript to create an account securely with Firebase.</p></noscript>
+                <button type="submit" disabled class="button button-dark full">Create Account</button>
+            </form>
+        }
+        <p class="auth-links">Already have an account? <a class="text-link" data-enhance-nav="false" href="@AccountNavigation.Link("/account",ReturnUrl)">Sign in</a></p>
+    </div>
+</section>
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl {get;set;}
+    protected override void OnInitialized()
+    {
+        if(Http.HttpContext?.User is {Identity.IsAuthenticated:true} user)
+            Navigation.NavigateTo(AccountNavigation.Destination(user));
+    }
+}

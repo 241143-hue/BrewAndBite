@@ -1,0 +1,12 @@
+@page "/status/{Code:int}"
+@page "/forbidden"
+<PageTitle>Page status — Brew &amp; Bite</PageTitle>
+<section class="shell section">
+    <p class="eyebrow">BREW &amp; BITE</p><h1>@Heading</h1>
+    <p>@Message</p><a class="button button-dark" href="/">Back to home</a>
+</section>
+@code {
+    [Parameter] public int Code {get;set;}=403;
+    private string Heading=>Code switch {400=>"Check your request",401=>"Sign in to continue",403=>"Access restricted",404=>"Page not found",429=>"Please wait a moment",_=>"Something went wrong"};
+    private string Message=>Code switch {400=>"Refresh the page and try again.",403=>"This page is available to accounts with the required access.",404=>"The requested page or record is unavailable.",429=>"Try again in a minute.",_=>"Try again in a moment."};
+}

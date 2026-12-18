@@ -1,0 +1,42 @@
+@page "/admin/coupons"
+@attribute [Authorize(Roles="Admin")]
+@inject AdminRepository Admin
+<PageTitle>Coupons — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Coupons</h1><a class="button button-dark" href="/admin/coupons?edit=0"><i data-lucide="plus"></i> New coupon</a></div>
+@if(Edit==0 || selected is not null)
+{
+    <article class="panel mb-4">
+        <div class="section-heading"><h2>@(selected is null?"New coupon":"Edit coupon")</h2><a class="text-link" href="/admin/coupons">Close</a></div>
+        <form method="post" action="/manage/coupon">
+            <AntiforgeryToken /><input type="hidden" name="id" value="@(selected?.Id ?? 0)" />
+            <div class="form-grid">
+                <label>Coupon code<input name="code" maxlength="30" data-coupon-code value="@selected?.Code" required /></label>
+                <label>Discount type<select name="kind" data-discount-kind><option value="Percent">Percentage</option><option value="Fixed" selected="@(selected?.Kind=="Fixed")">Fixed (USD)</option></select></label>
+                <label>Discount<input name="value" type="number" step="0.01" min="0.01" max="9999999999.99" value="@selected?.Value" data-discount-value required /></label>
+                <label>Minimum subtotal (USD)<input name="minimum" type="number" step="0.01" min="0" max="9999999999.99" value="@(selected?.Minimum ?? 0)" required /></label>
+                <label>Expires (UTC)<input name="expires" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" value="@selected?.ExpiresAt.ToString("yyyy-MM-ddTHH:mm")" required /></label>
+                <label>Usage limit<input name="limit" type="number" min="1" max="2147483647" value="@(selected?.UsageLimit ?? 1)" required /></label>
+            </div>
+            <label class="check"><input type="checkbox" name="active" value="true" checked="@(selected?.Active ?? true)" /> Active</label>
+            <button class="button button-dark">Save coupon</button>
+        </form>
+    </article>
+}
+<article class="panel">
+    @if(coupons.Count==0){<p class="muted">No coupons yet.</p>}
+    else{<div class="table-responsive"><table class="cafe-table"><thead><tr><th>Code</th><th>Discount</th><th>Minimum</th><th>Expires (UTC)</th><th>Usage</th><th>Status</th></tr></thead>
+        <tbody>@foreach(var c in coupons){<tr><td><a href="/admin/coupons?edit=@c.Id">@c.Code</a></td><td>@(c.Kind=="Fixed"?Money(c.Value):$"{c.Value:0.##}%")</td>
+            <td>@Money(c.Minimum)</td><td>@c.ExpiresAt.ToString("yyyy-MM-dd HH:mm")</td><td>@c.Uses / @c.UsageLimit</td>
+            <td><StatusBadge Value="@(!c.Active?"Inactive":c.ExpiresAt<=DateTime.UtcNow?"Expired":"Active")" /></td></tr>}</tbody>
+    </table></div>}
+</article>
+@code {
+    [SupplyParameterFromQuery] public int? Edit {get;set;}
+    private List<Coupon> coupons=[];
+    private Coupon? selected;
+    protected override async Task OnParametersSetAsync()
+    {
+        coupons=await Admin.Coupons();
+        selected=coupons.Find(c=>c.Id==Edit);
+    }
+}

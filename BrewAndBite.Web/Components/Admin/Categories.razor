@@ -1,0 +1,31 @@
+@page "/admin/categories"
+@attribute [Authorize(Roles="Admin")]
+@inject CatalogRepository Catalog
+<PageTitle>Categories — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Categories</h1></div>
+<div class="admin-grid">
+    <article class="panel"><h2>Menu categories</h2>
+        @if(categories.Count==0){<p class="muted">No categories yet.</p>}
+        else{<div class="table-responsive"><table class="cafe-table"><thead><tr><th>Name</th><th>Actions</th></tr></thead>
+            <tbody>@foreach(var c in categories){<tr><td>@c.Name</td><td><div class="action-row"><a href="/admin/categories?edit=@c.Id">Edit</a>
+                <form method="post" action="/manage/category/@c.Id/delete" data-confirm="Delete this category?"><AntiforgeryToken /><button class="link-button danger">Delete</button></form>
+            </div></td></tr>}</tbody></table></div>}
+    </article>
+    <article class="panel">
+        <h2>@(selected is null?"New category":"Edit category")</h2>
+        <form method="post" action="/manage/category"><AntiforgeryToken /><input type="hidden" name="id" value="@(selected?.Id ?? 0)" />
+            <label>Name<input name="name" maxlength="80" value="@selected?.Name" required /></label><button class="button button-dark">Save category</button>
+            @if(selected is not null){<a class="button button-outline" href="/admin/categories">Cancel</a>}
+        </form>
+    </article>
+</div>
+@code {
+    [SupplyParameterFromQuery] public int? Edit {get;set;}
+    private List<Category> categories=[];
+    private Category? selected;
+    protected override async Task OnParametersSetAsync()
+    {
+        categories=await Catalog.Categories();
+        selected=categories.Find(c=>c.Id==Edit);
+    }
+}

@@ -1,0 +1,60 @@
+@page "/admin/products"
+@attribute [Authorize(Roles="Admin")]
+@inject CatalogRepository Catalog
+<PageTitle>Products — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Products</h1><a class="button button-dark" href="/admin/products?edit=0"><i data-lucide="plus"></i> New product</a></div>
+@if(Edit is { } edit && (edit==0 || selected is not null))
+{
+    <article class="panel mb-4">
+        <div class="section-heading"><h2>@(edit==0?"New product":"Edit product")</h2><a class="text-link" href="/admin/products">Close</a></div>
+        @if(categories.Count==0){<p>Create a <a href="/admin/categories">category</a> before adding products.</p>}
+        else{
+        <form method="post" action="/manage/product" enctype="multipart/form-data">
+            <AntiforgeryToken /><input type="hidden" name="id" value="@edit" /><input type="hidden" name="version" value="@(selected is null?"":Convert.ToHexString(selected.Version))" />
+            <div class="form-grid">
+                <label>Product name<input name="name" value="@selected?.Name" maxlength="120" required /></label>
+                <label>Category<select name="category" required>@foreach(var c in categories){<option value="@c.Id" selected="@(selected?.CategoryId==c.Id)">@c.Name</option>}</select></label>
+                <label>Price (USD)<input type="number" step="0.01" min="0.50" max="9999999" name="price" value="@selected?.Price" required /></label>
+                <label>Stock<input type="number" min="0" max="900000" name="stock" value="@selected?.Stock" required /></label>
+            </div>
+            <label>Description<textarea name="description" maxlength="1000" required>@selected?.Description</textarea></label>
+            <label>Product image <span class="muted">(JPEG or PNG, up to 2 MB)</span><input type="file" name="image" accept="image/jpeg,image/png" data-product-image /></label>
+            @if(!string.IsNullOrEmpty(selected?.Image)){<img class="thumbnail mb-3" src="@selected.Image" alt="Current product image" />}
+            <label class="check"><input type="checkbox" name="available" value="true" checked="@(selected?.Available ?? true)" /> Available on the menu</label>
+            <label class="check"><input type="checkbox" name="featured" value="true" checked="@(selected?.Featured ?? false)" /> Featured on the home page</label>
+            <button class="button button-dark">Save product</button>
+        </form>}
+    </article>
+}
+else if(Edit is not null){<p class="field-error">Product was not found.</p>}
+<article class="panel">
+    <form class="filter-form" method="get" action="/admin/products">
+        <label>Search<input type="search" name="q" value="@Search" maxlength="120" placeholder="Product name" /></label>
+        <label>Category<select name="category"><option value="0">All categories</option>@foreach(var c in categories){<option selected="@(c.Id==Category)" value="@c.Id">@c.Name</option>}</select></label>
+        <button class="button button-outline">Filter</button>
+    </form>
+    @if(products.Count==0){<p class="muted">No matching products.</p>}
+    else{<div class="table-responsive"><table class="cafe-table">
+        <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Availability</th><th>Actions</th></tr></thead>
+        <tbody>@foreach(var p in products){<tr>
+            <td><div class="table-product">@if(p.Image.Length>0){<img class="thumbnail" src="@p.Image" alt="" />}<a href="/admin/products?edit=@p.Id">@p.Name</a></div></td>
+            <td>@p.Category</td><td>@Money(p.Price)</td><td>@p.Stock</td><td><StatusBadge Value="@(p.Available?"Available":"Hidden")" /></td>
+            <td><div class="action-row"><a href="/admin/products?edit=@p.Id">Edit</a>
+                <form method="post" action="/manage/product/@p.Id/archive" data-confirm="Archive this product and remove it from the menu?"><AntiforgeryToken /><button class="link-button danger">Archive</button></form></div></td>
+        </tr>}</tbody>
+    </table></div>}
+</article>
+@code {
+    [SupplyParameterFromQuery] public int? Edit {get;set;}
+    [SupplyParameterFromQuery] public int Category {get;set;}
+    [SupplyParameterFromQuery(Name="q")] public string? Search {get;set;}
+    private List<Product> products=[];
+    private List<Category> categories=[];
+    private Product? selected;
+    protected override async Task OnParametersSetAsync()
+    {
+        categories=await Catalog.Categories();
+        products=await Catalog.Products(Category,Search ?? "",staff:true);
+        selected=Edit is >0 ? await Catalog.Product(Edit.Value,staff:true) : null;
+    }
+}

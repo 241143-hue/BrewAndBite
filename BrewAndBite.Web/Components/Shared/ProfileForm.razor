@@ -1,0 +1,14 @@
+<article class="panel" id="profile">
+    <h2>Profile</h2><p class="muted">@Account.Email</p>
+    <form method="post" action="/actions/profile">
+        <AntiforgeryToken /><input type="hidden" name="admin" value="@(FromAdmin?"true":"false")" />
+        <label>Name<input name="name" value="@Account.Name" autocomplete="name" maxlength="100" required /></label>
+        <label>Phone<input name="phone" type="tel" value="@Account.Phone" autocomplete="tel" maxlength="30" data-validate-phone /></label>
+        <button class="button button-dark">Save profile</button>
+    </form>
+    <form method="post" action="/auth/logout" class="mt-3"><AntiforgeryToken /><button class="button button-outline">Sign out</button></form>
+</article>
+@code {
+    [Parameter,EditorRequired] public Account Account {get;set;}=default!;
+    [Parameter] public bool FromAdmin {get;set;}
+}

@@ -1,0 +1,57 @@
+@page "/admin"
+@inject AdminRepository Admin
+@inject CatalogRepository Catalog
+@inject OrderRepository Orders
+<PageTitle>Overview — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><div><p class="eyebrow">BREW &amp; BITE</p><h1>Overview</h1></div><a href="/admin/reports" class="button button-outline"><i data-lucide="chart-column"></i> Sales reports</a></div>
+@if(stats is { } totals)
+{
+    <div class="metric-grid">
+        <Metric Icon="banknote" Label="Total revenue" Value="@Money(totals.Revenue)" />
+        <Metric Icon="clipboard-list" Label="Total orders" Value="@totals.Orders.ToString()" />
+        <Metric Icon="users-round" Label="Customers" Value="@totals.Customers.ToString()" />
+        <Metric Icon="package" Label="Products" Value="@totals.Products.ToString()" />
+        <Metric Icon="clock-3" Label="Pending orders" Value="@totals.Pending.ToString()" />
+        <Metric Icon="circle-check" Label="Completed orders" Value="@totals.Completed.ToString()" />
+        <Metric Icon="credit-card" Label="Paid payments" Value="@totals.Paid.ToString()" />
+    </div>
+    <div class="admin-grid mt-4">
+        <RevenueChart Label="Monthly revenue" Format="MMM yyyy" Points="monthly" />
+        <RevenueChart Label="Daily sales" Format="MMM d" Points="daily" />
+        <article class="panel"><h2>Popular products</h2>
+            @if(popular.Count==0){<p class="muted">No paid product sales yet.</p>}
+            else{<ul class="plain-list">@foreach(var row in popular){<li><span>@row.Product</span><strong>@row.Units sold</strong></li>}</ul>}
+        </article>
+        <article class="panel"><h2>Low stock</h2>
+            @if(low.Count==0){<p class="muted">No stock alerts.</p>}
+            else{<ul class="plain-list">@foreach(var p in low){<li><span>@p.Name</span><strong>@p.Stock left</strong></li>}</ul>}
+        </article>
+    </div>
+    <article class="panel mt-4"><div class="section-heading"><h2>Recent orders</h2><a class="text-link" href="/admin/orders">View orders</a></div><OrdersTable Rows="recent" Management="true" /></article>
+    <article class="panel mt-4"><div class="section-heading"><h2>Recent payments</h2><a class="text-link" href="/admin/payments">View payments</a></div><PaymentsTable Rows="recentPayments" Management="true" /></article>
+}
+@code {
+    private Dashboard? stats;
+    private List<SalesPoint> monthly=[];
+    private List<SalesPoint> daily=[];
+    private List<Popular> popular=[];
+    private List<Product> low=[];
+    private List<OrderRow> recent=[];
+    private List<OrderRow> recentPayments=[];
+    protected override async Task OnInitializedAsync()
+    {
+        var today=DateTime.UtcNow.Date;
+        var month=new DateTime(today.Year,today.Month,1).AddMonths(-5);
+        stats=await Admin.Dashboard();
+        var months=await Admin.Sales(month,today.AddDays(1),"month");
+        monthly=Enumerable.Range(0,6).Select(i=>Point(month.AddMonths(i),months)).ToList();
+        var days=await Admin.Sales(today.AddDays(-6),today.AddDays(1),"day");
+        daily=Enumerable.Range(-6,7).Select(i=>Point(today.AddDays(i),days)).ToList();
+        popular=(await Admin.Popular(today.AddDays(-29),today.AddDays(1))).Take(5).ToList();
+        var settings=await Catalog.Settings();
+        low=(await Catalog.Products(staff:true)).Where(p=>p.Stock<=settings.LowStock).OrderBy(p=>p.Stock).ToList();
+        recent=(await Orders.List(null,take:6)).ToList();
+        recentPayments=await Orders.List(null,take:6,recentPayment:true);
+    }
+    private static SalesPoint Point(DateTime date,List<SalesPoint> rows)=>rows.Find(p=>p.Date==date) ?? new(date,0,0,0,0,0);
+}

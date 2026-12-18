@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BrewAndBite.Tests/BrewAndBite.Tests.csproj" />
+  <Project Path="BrewAndBite.Web/BrewAndBite.Web.csproj" />
+</Solution>

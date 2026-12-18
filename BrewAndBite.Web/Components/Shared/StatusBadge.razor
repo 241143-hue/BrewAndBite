@@ -1,0 +1,5 @@
+<span class="status-badge @Tone">@Value</span>
+@code {
+    [Parameter,EditorRequired] public string Value { get;set; }="";
+    private string Tone=>Value switch {"Delivered" or "Paid"=>"is-good","Failed" or "Cancelled" or "Disabled"=>"is-bad","Pending"=>"is-wait",_=>"is-progress"};
+}

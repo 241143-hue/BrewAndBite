@@ -1,0 +1,38 @@
+@page "/menu/{Id:int}"
+@inject CatalogRepository Catalog
+@inject NavigationManager Nav
+<PageTitle>@(product?.Name ?? "Product") — Brew &amp; Bite</PageTitle>
+<section class="shell section">
+    <a class="text-link back" href="/menu"><i data-lucide="arrow-left"></i> Back to menu</a>
+    @if(product is {} p)
+    {
+        <article class="detail-grid">
+            <img class="detail-photo" alt="@p.Name" src="@(string.IsNullOrEmpty(p.Image)?"/images/hero.jpg":p.Image)" />
+            <div class="detail-copy">
+                <p class="eyebrow">@p.Category</p><h1>@p.Name</h1><p>@p.Description</p>
+                <strong class="detail-price">@Money(p.Price)</strong>
+                @if(p.InStock)
+                {
+                    <AuthorizeView>
+                        <Authorized><form method="post" action="/actions/cart/@p.Id" class="inline-form">
+                            <AntiforgeryToken /><input type="hidden" name="add" value="true" />
+                            <label>Quantity<input name="quantity" type="number" min="1" max="@Math.Min(99,p.Stock)" value="1" required /></label>
+                            <button class="button button-dark"><i data-lucide="shopping-bag"></i> Add to cart</button>
+                        </form></Authorized>
+                        <NotAuthorized><a class="button button-dark" data-enhance-nav="false" href="/account?returnUrl=%2Fmenu%2F@p.Id">Sign in to order</a></NotAuthorized>
+                    </AuthorizeView>
+                }
+                else {<StatusBadge Value="Sold out" />}
+            </div>
+        </article>
+    }
+</section>
+@code {
+    [Parameter] public int Id {get;set;}
+    private Product? product;
+    protected override async Task OnParametersSetAsync()
+    {
+        product=await Catalog.Product(Id);
+        if(product is null) Nav.NotFound();
+    }
+}

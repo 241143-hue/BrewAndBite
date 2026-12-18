@@ -1,0 +1,41 @@
+@page "/invoices/{Id:int}"
+@attribute [Authorize]
+@inject OrderRepository Orders
+@inject CatalogRepository Catalog
+@inject IHttpContextAccessor Http
+@inject NavigationManager Nav
+<PageTitle>Invoice @Id — Brew &amp; Bite</PageTitle>
+<section class="shell section invoice">
+    @if(detail is { } order && cafe is { } settings)
+    {
+        <div class="section-heading no-print">
+            <a class="text-link" href="@back"><i data-lucide="arrow-left"></i> Back to order</a>
+            <div class="action-row"><button type="button" class="button button-outline" data-print><i data-lucide="printer"></i> Print</button><a href="/invoices/@Id/pdf" class="button button-dark" data-enhance-nav="false"><i data-lucide="download"></i> Download PDF</a></div>
+        </div>
+        <article class="panel invoice-sheet">
+            <p class="eyebrow">@settings.Name</p><h1>Invoice @order.Order.Number</h1>
+            <div class="form-grid invoice-info">
+                <div><h2>Issued by</h2><p>@settings.Name<br />@settings.Address<br />@settings.Email<br />@settings.Phone</p></div>
+                <div><h2>Bill to</h2><p>@order.Order.Name<br />@order.Order.Email<br />@order.Order.Phone<br />@order.Order.Address</p></div>
+            </div>
+            <p>Order <strong>@order.Order.Number</strong> · Issued @order.InvoicedAt.ToString("yyyy-MM-dd HH:mm") UTC</p>
+            <p>Payment <strong>@order.Order.Method</strong> · <StatusBadge Value="@order.Order.PaymentStatus" /></p>
+            <OrderLines Detail="order" />
+        </article>
+    }
+</section>
+@code {
+    [Parameter] public int Id {get;set;}
+    private OrderDetail? detail;
+    private CafeSettings? cafe;
+    private string back="";
+    protected override async Task OnParametersSetAsync()
+    {
+        var user=Http.HttpContext!.User;
+        var staff=user.IsInRole("Admin") || user.IsInRole("Staff");
+        detail=await Orders.Detail(Id,staff?null:user.UserId());
+        if(detail is null){Nav.NotFound();return;}
+        back=$"{(staff?"/admin":"")}/orders/{Id}";
+        cafe=await Catalog.Settings();
+    }
+}

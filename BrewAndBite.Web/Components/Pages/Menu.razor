@@ -1,0 +1,55 @@
+@page "/menu"
+@inject CatalogRepository Catalog
+@inject CartRepository Carts
+@inject IHttpContextAccessor Http
+<PageTitle>Menu — Brew &amp; Bite</PageTitle>
+<section class="page-banner"><div class="shell"><p class="eyebrow">BREWED FRESH</p><h1>On the menu</h1><p>From the first espresso to the last bite.</p></div></section>
+<section class="shell section" data-cart-surface>
+    <div class="menu-controls">
+        <nav class="chips" aria-label="Menu categories"><a class="@(Category==0?"selected":"")" href="@Filter(0)">All items</a>
+            @foreach(var category in categories){<a class="@(Category==category.Id?"selected":"")" href="@Filter(category.Id)">@category.Name</a>}
+        </nav>
+        <form method="get" action="/menu" class="search-form">
+            <input type="hidden" name="category" value="@Category" /><label class="visually-hidden" for="menu-search">Search menu</label>
+            <input id="menu-search" type="search" name="q" value="@Search" placeholder="Search the menu" maxlength="120" /><button class="button button-dark" aria-label="Search"><i data-lucide="search"></i></button>
+        </form>
+    </div>
+    @if(products.Count==0){<p class="empty">No items match this selection.</p>}
+    else
+    {
+        <div class="product-grid">
+            @foreach(var product in products)
+            {
+                <ProductCard Item="product" MenuUrl="@Filter(Category)" SignedIn="signedIn" Quantity="@quantities.GetValueOrDefault(product.Id)" />
+            }
+        </div>
+    }
+    <div class="menu-cart-bar" data-cart-region="menu-cart" hidden="@(quantities.Count==0)">
+        <span><strong>@Money(subtotal)</strong><small>@quantities.Values.Sum() in cart</small></span>
+        <a class="button button-outline" href="/cart">View cart</a>
+        <a class="button button-dark" href="/checkout">Checkout</a>
+    </div>
+</section>
+@code {
+    [SupplyParameterFromQuery] public int Category {get;set;}
+    [SupplyParameterFromQuery(Name="q")] public string? Search {get;set;}
+    private List<Category> categories=[];
+    private List<Product> products=[];
+    private Dictionary<int,int> quantities=[];
+    private decimal subtotal;
+    private bool signedIn;
+    private string Filter(int category)=>$"/menu?category={category}&q={Uri.EscapeDataString(Search ?? "")}";
+    protected override async Task OnParametersSetAsync()
+    {
+        categories=await Catalog.Categories();
+        products=await Catalog.Products(Category,(Search ?? "")[..Math.Min(Search?.Length ?? 0,120)]);
+        var user=Http.HttpContext?.User;
+        signedIn=user?.Identity?.IsAuthenticated==true;
+        if(signedIn)
+        {
+            var cart=await Carts.Get(user!.UserId());
+            quantities=cart.Lines.ToDictionary(line=>line.Product.Id,line=>line.Quantity);
+            subtotal=cart.Totals.Subtotal;
+        }
+    }
+}

@@ -1,0 +1,20 @@
+<article class="panel chart-panel">
+    <h2>@Label</h2>
+    <div class="sales-chart">
+        @foreach(var entry in Points)
+        {
+            var pct=entry.Revenue<=0?0:Math.Max(3,100*entry.Revenue/Maximum);
+            <div class="chart-column" aria-label="@($"{entry.Date.ToString(Format)}: {Money(entry.Revenue)}")" title="@Money(entry.Revenue)">
+                <span>@Money(entry.Revenue)</span>
+                <div class="chart-track"><div style="height:@(pct.ToString(CultureInfo.InvariantCulture))%"></div></div>
+                <small>@entry.Date.ToString(Format)</small>
+            </div>
+        }
+    </div>
+</article>
+@code {
+    [Parameter,EditorRequired] public string Label {get;set;}="";
+    [Parameter,EditorRequired] public string Format {get;set;}="";
+    [Parameter,EditorRequired] public IReadOnlyList<SalesPoint> Points {get;set;}=[];
+    private decimal Maximum=>Points.Count>0?Math.Max(1,Points.Max(x=>x.Revenue)):1;
+}

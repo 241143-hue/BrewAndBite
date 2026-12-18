@@ -1,0 +1,10 @@
+@page "/admin/profile"
+@inject AccountRepository Accounts
+@inject IHttpContextAccessor Http
+<PageTitle>My profile — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>My profile</h1></div>
+@if(profile is not null){<div class="settings-form"><ProfileForm Account="profile" FromAdmin="true" /></div>}
+@code {
+    private Account? profile;
+    protected override async Task OnInitializedAsync()=>profile=await Accounts.Find(Http.HttpContext!.User.UserId());
+}

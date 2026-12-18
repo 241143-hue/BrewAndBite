@@ -1,0 +1,31 @@
+@page "/admin/settings"
+@attribute [Authorize(Roles="Admin")]
+@inject CatalogRepository Catalog
+@inject StripeCheckout Stripe
+@inject IConfiguration Config
+<PageTitle>Café settings — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Café settings</h1></div>
+@if(settings is { } s)
+{
+    <form class="panel settings-form" method="post" action="/manage/settings"><AntiforgeryToken />
+        <div class="form-grid">
+            <label>Café name<input name="name" maxlength="100" value="@s.Name" required /></label>
+            <label>Phone<input name="phone" type="tel" maxlength="30" value="@s.Phone" data-validate-phone /></label>
+            <label>Contact email<input name="email" type="email" maxlength="320" value="@s.Email" /></label>
+            <label>Address<input name="address" maxlength="300" value="@s.Address" /></label>
+            <label>Tax rate (%)<input type="number" name="tax" min="0" max="100" step="0.01" value="@s.TaxRate" required /></label>
+            <label>Low-stock threshold<input type="number" name="stock" min="0" max="900000" value="@s.LowStock" required /></label>
+        </div>
+        <label>Storefront offer <span class="muted">(optional)</span><textarea name="offer" maxlength="220">@s.Offer</textarea></label>
+        <button class="button button-dark">Save settings</button>
+    </form>
+}
+<section class="panel settings-form mt-3" aria-labelledby="integrations-heading">
+    <h2 id="integrations-heading">Integration status</h2>
+    <p><strong>Stripe test checkout</strong><br />@(Stripe.ConfigurationProblem ?? "Configuration present. Verify a test payment and webhook.")</p>
+    <p><strong>Delivery map</strong><br />@(string.IsNullOrWhiteSpace(Config["Maps:BrowserKey"]) ? "OpenStreetMap pin selection is available. Add Maps:BrowserKey for Google address search." : "Google browser key configured. Check address search in checkout.")</p>
+</section>
+@code {
+    private CafeSettings? settings;
+    protected override async Task OnInitializedAsync()=>settings=await Catalog.Settings();
+}

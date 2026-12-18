@@ -1,0 +1,41 @@
+<article class="product-card">
+    <a class="product-photo" href="/menu/@Item.Id" aria-label="@Item.Name">
+        <img src="@(string.IsNullOrEmpty(Item.Image)?"/images/hero.jpg":Item.Image)" alt="" loading="lazy" />
+    </a>
+    <div class="product-body">
+        <div class="product-meta">
+            <span class="eyebrow">@Item.Category</span>
+            @if(!Item.InStock){<span class="product-tag stock-tag">Sold out</span>}
+            else if(Item.Featured){<span class="product-tag">House favorite</span>}
+        </div>
+        <h3><a href="/menu/@Item.Id">@Item.Name</a></h3>
+        <p>@Item.Description</p>
+        <div class="product-foot"><strong>@Money(Item.Price)</strong><a class="circle-button" href="/menu/@Item.Id" aria-label="View @Item.Name"><i data-lucide="arrow-up-right"></i></a></div>
+        @if(MenuUrl is not null)
+        {
+            <div class="menu-product-actions" data-cart-region="@($"product-{Item.Id}")">
+                @if(Quantity>0 || Item.InStock)
+                {
+                    @if(SignedIn)
+                    {
+                        <CartQuantity Item="Item" Quantity="Quantity" ReturnUrl="@MenuUrl" CanRemove="true" />
+                    }
+                    else
+                    {
+                        <a class="button button-dark full" href="@AccountNavigation.Link("/account",MenuUrl)" aria-label="Add to cart — @Item.Name">Add to cart</a>
+                    }
+                }
+                else
+                {
+                    <button class="button button-outline full" type="button" disabled>Sold out</button>
+                }
+            </div>
+        }
+    </div>
+</article>
+@code {
+    [Parameter,EditorRequired] public Product Item {get;set;}=default!;
+    [Parameter] public string? MenuUrl {get;set;}
+    [Parameter] public bool SignedIn {get;set;}
+    [Parameter] public int Quantity {get;set;}
+}

@@ -1,0 +1,6 @@
+<article class="metric"><span class="metric-icon"><i data-lucide="@Icon"></i></span><span>@Label</span><strong>@Value</strong></article>
+@code {
+    [Parameter,EditorRequired] public string Icon {get;set;}="";
+    [Parameter,EditorRequired] public string Label {get;set;}="";
+    [Parameter,EditorRequired] public string Value {get;set;}="";
+}

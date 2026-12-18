@@ -1,0 +1,9 @@
+<article class="panel">
+    <h2>Order summary</h2>
+    <div class="table-responsive"><table class="cafe-table">
+        <thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+        <tbody>@foreach(var item in Detail.Items){<tr><td>@item.Name</td><td>@item.Quantity</td><td>@Money(item.Price)</td><td>@Money(item.Price*item.Quantity)</td></tr>}</tbody>
+    </table></div>
+    <PriceBreakdown Value="@(new Totals(Detail.Order.Subtotal,Detail.Order.Tax,Detail.Order.Discount,Detail.Order.Total))" />
+</article>
+@code { [Parameter,EditorRequired] public OrderDetail Detail {get;set;}=default!; }

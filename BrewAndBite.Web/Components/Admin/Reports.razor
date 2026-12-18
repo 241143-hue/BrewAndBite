@@ -1,0 +1,53 @@
+@page "/admin/reports"
+@inject AdminRepository Admin
+<PageTitle>Sales reports — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Sales reports</h1>@if(period is { } selected){<a class="button button-dark" href="@Export(selected)" data-enhance-nav="false"><i data-lucide="download"></i> Export CSV</a>}</div>
+<article class="panel mb-4">
+    <form class="filter-form" method="get" action="/admin/reports">
+        <label>From (UTC)<input type="date" name="start" min="2000-01-01" max="2099-12-31" data-report-start value="@((Start ?? DateTime.UtcNow.Date.AddDays(-29)).ToString("yyyy-MM-dd"))" required /></label>
+        <label>Through (UTC)<input type="date" name="end" min="2000-01-01" max="2099-12-31" data-report-end value="@((End ?? DateTime.UtcNow.Date).ToString("yyyy-MM-dd"))" required /></label>
+        <label>Group by<select name="group"><option value="day">Daily</option><option value="week" selected="@(Group=="week")">Weekly</option><option value="month" selected="@(Group=="month")">Monthly</option><option value="year" selected="@(Group=="year")">Yearly</option></select></label>
+        <button class="button button-outline">Run report</button>
+    </form>
+    @if(error is not null){<p class="field-error" role="alert">@error</p>}
+</article>
+@if(period is not null)
+{
+    <div class="metric-grid mb-4"><Metric Label="Paid revenue" Icon="banknote" Value="@Money(rows.Sum(r=>r.Revenue))" />
+        <Metric Label="Orders placed" Icon="clipboard-list" Value="@rows.Sum(r=>r.Orders).ToString()" />
+        <Metric Label="Cancelled orders" Icon="circle-x" Value="@rows.Sum(r=>r.Cancelled).ToString()" />
+        <Metric Label="New customers" Icon="users-round" Value="@customers.ToString()" />
+        <Metric Label="Paid payments" Icon="credit-card" Value="@rows.Sum(r=>r.Paid).ToString()" />
+    </div>
+    <article class="panel mb-4"><h2>Sales by period</h2>
+        @if(rows.Count==0){<p class="muted">No sales or orders in this period.</p>}
+        else{<div class="table-responsive"><table class="cafe-table"><thead><tr><th>Period start</th><th>Orders</th><th>Completed</th><th>Cancelled</th><th>Paid payments</th><th>Revenue</th></tr></thead>
+            <tbody>@foreach(var row in rows){<tr><td>@row.Date.ToString("yyyy-MM-dd")</td><td>@row.Orders</td><td>@row.Completed</td><td>@row.Cancelled</td><td>@row.Paid</td><td>@Money(row.Revenue)</td></tr>}</tbody>
+        </table></div>}
+    </article>
+    <article class="panel"><h2>Popular products</h2>
+        @if(products.Count==0){<p class="muted">No paid products in this period.</p>}
+        else{<div class="table-responsive"><table class="cafe-table"><thead><tr><th>Product</th><th>Units</th><th>Gross item sales</th></tr></thead>
+            <tbody>@foreach(var p in products){<tr><td>@p.Product</td><td>@p.Units</td><td>@Money(p.Sales)</td></tr>}</tbody>
+        </table></div>}
+    </article>
+}
+@code {
+    [SupplyParameterFromQuery] public DateTime? Start {get;set;}
+    [SupplyParameterFromQuery] public DateTime? End {get;set;}
+    [SupplyParameterFromQuery] public string? Group {get;set;}
+    private ReportPeriod? period;
+    private string? error;
+    private List<SalesPoint> rows=[];
+    private List<Popular> products=[];
+    private int customers;
+    protected override async Task OnParametersSetAsync()
+    {
+        try {period=ReportPeriod.From(Start,End,Group);error=null;}
+        catch(CafeException ex){period=null;error=ex.Message;return;}
+        rows=await Admin.Sales(period.Start,period.End,period.Group);
+        products=await Admin.Popular(period.Start,period.End);
+        customers=await Admin.NewCustomers(period.Start,period.End);
+    }
+    private static string Export(ReportPeriod p)=>$"/manage/reports.csv?start={p.Start:yyyy-MM-dd}&end={p.End.AddDays(-1):yyyy-MM-dd}&group={p.Group}";
+}

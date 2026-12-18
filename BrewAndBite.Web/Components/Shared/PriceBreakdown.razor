@@ -1,0 +1,7 @@
+<dl class="price-breakdown">
+    <div><dt>Subtotal</dt><dd>@Money(Value.Subtotal)</dd></div>
+    <div><dt>Tax</dt><dd>@Money(Value.Tax)</dd></div>
+    <div><dt>Discount</dt><dd>−@Money(Value.Discount)</dd></div>
+    <div class="price-total"><dt>Total</dt><dd>@Money(Value.Total)</dd></div>
+</dl>
+@code { [Parameter,EditorRequired] public Totals Value { get;set; }=default!; }

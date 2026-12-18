@@ -1,0 +1,74 @@
+@page "/"
+@inject CatalogRepository Catalog
+@inject ILogger<Home> Log
+<PageTitle>Brew &amp; Bite — Coffee, bites and slow mornings</PageTitle>
+<section class="shell home-masthead">
+    <div class="hero">
+        <div class="hero-inner">
+            <div class="hero-copy">
+                <p class="eyebrow hero-kicker"><span></span> The neighborhood café</p>
+                <h1>Good coffee.<br /><em>Better company.</em></h1>
+                <p>Specialty coffee, fresh pastries and café favorites for dine-in, pickup or delivery.</p>
+                <div class="hero-actions"><a class="button button-caramel" href="/menu">Explore the menu <i data-lucide="arrow-up-right"></i></a><a class="hero-story" href="#about">Our story <i data-lucide="arrow-down-right"></i></a></div>
+            </div>
+        </div>
+        <div class="hero-media"><img src="/images/hero-latte-pastry.jpg" alt="Latte art and flaky croissants in warm café sunlight" width="1448" height="1086" fetchpriority="high" /></div>
+    </div>
+</section>
+@if(categories.Count>0)
+{
+    <nav class="shell category-bar" aria-label="Browse menu categories">
+        @foreach(var category in categories)
+        {
+            <a href="/menu?category=@category.Id" class="category-link"><i data-lucide="@CategoryIcon(category.Name)"></i><span>@category.Name</span><i data-lucide="arrow-up-right" class="category-arrow"></i></a>
+        }
+    </nav>
+}
+<section class="shell section" id="highlights">
+    <div class="section-heading"><div><p class="eyebrow">FROM THE COUNTER</p><h2>House favorites</h2></div><a class="text-link" href="/menu">View full menu <i data-lucide="arrow-up-right"></i></a></div>
+    @if(unavailable){<p class="empty">The menu is temporarily unavailable. Please check back soon.</p>}
+    else if(featured.Count==0){<p class="empty">Check the menu for our current selection.</p>}
+    else {<div class="product-grid">@foreach(var product in featured){<ProductCard Item="product" />}</div>}
+</section>
+@if(settings is { Offer.Length: > 0 })
+{
+    <section class="shell"><div class="offer"><div><p class="eyebrow">SPECIAL OFFER</p><h2>@settings.Offer</h2></div><a href="/menu" class="button button-dark">Browse the menu</a></div></section>
+}
+@if(best.Count>0)
+{
+    <section class="shell section"><div class="section-heading"><div><p class="eyebrow">MOST ORDERED</p><h2>Bestsellers</h2></div></div><div class="product-grid">@foreach(var product in best){<ProductCard Item="product" />}</div></section>
+}
+<section id="about" class="story">
+    <div class="shell story-inner"><div class="story-photo"></div><div class="story-copy"><p class="eyebrow">OUR STORY</p><h2>Make time for something good.</h2><p>Brew &amp; Bite is your neighborhood stop for a well-made cup and something delicious on the side. Stay for a while or take your favorite with you.</p><a class="text-link" href="/menu">Find your favorite <i data-lucide="arrow-up-right"></i></a></div></div>
+</section>
+@if(reviews.Count>0)
+{
+    <section class="shell section"><div class="section-heading"><h2>From our guests</h2></div><div class="product-grid">@foreach(var review in reviews){<blockquote class="panel"><p aria-label="@review.Stars out of 5" class="stars">@(new string('★',review.Stars))</p><p>@review.Comment</p><footer>— @review.Customer, @review.Product</footer></blockquote>}</div></section>
+}
+<section class="shell section contact" id="contact"><div><p class="eyebrow">SAY HELLO</p><h2>Visit Brew &amp; Bite</h2></div><div>@if(settings is { } contact && (contact.Address.Length+contact.Email.Length+contact.Phone.Length)>0){@if(contact.Address.Length>0){<p><a class="text-link" href="@($"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(contact.Address)}")" target="_blank" rel="noopener noreferrer"><i data-lucide="map-pin"></i> @contact.Address</a></p>}@if(contact.Email.Length>0){<a href="@("mailto:"+contact.Email)">@contact.Email</a>} @if(contact.Phone.Length>0){<a href="@("tel:"+contact.Phone)">@contact.Phone</a>}}else{<p>Choose dine-in, takeaway or delivery when you order.</p>}<a href="/menu" class="text-link">Explore the menu <i data-lucide="arrow-up-right"></i></a></div></section>
+@code {
+    private List<Product> featured=[];
+    private List<Category> categories=[];
+    private static string CategoryIcon(string name)=>name switch
+    {
+        "Hot Coffee"=>"coffee", "Cold Coffee"=>"cup-soda", "Tea & Refreshments"=>"leaf",
+        "Bakery"=>"croissant", "Desserts"=>"cake-slice", "Sandwiches & Snacks"=>"sandwich", _=>"utensils"
+    };
+    private List<Product> best=[];
+    private List<Review> reviews=[];
+    private CafeSettings? settings;
+    private bool unavailable;
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var products=await Catalog.Products();
+            featured=products.Where(p=>p.Featured).Take(6).ToList();
+            categories=products.Select(p=>new Category(p.CategoryId,p.Category)).DistinctBy(c=>c.Id).OrderBy(c=>c.Name).ToList();
+            best=(await Catalog.BestSellers()).Select(id=>products.Find(p=>p.Id==id)).OfType<Product>().ToList();
+            reviews=await Catalog.Testimonials();
+            settings=await Catalog.Settings();
+        }
+        catch(Microsoft.Data.SqlClient.SqlException ex){Log.LogError(ex,"Could not load the storefront catalog.");unavailable=true;}
+    }
+}

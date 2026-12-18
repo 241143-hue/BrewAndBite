@@ -1,0 +1,70 @@
+@page "/orders/{Id:int}"
+@attribute [Authorize]
+@inject OrderRepository Orders
+@inject IHttpContextAccessor Http
+@inject NavigationManager Nav
+@inject BrewAndBite.Web.Services.StripeCheckout StripeCheckout
+@inject ILogger<OrderDetails> Log
+<PageTitle>Order @Id — Brew &amp; Bite</PageTitle>
+<section class="shell section">
+    <a class="text-link back" href="/dashboard"><i data-lucide="arrow-left"></i> My orders</a>
+    @if(detail is { } order)
+    {
+        <div class="section-heading"><div><p class="eyebrow">YOUR ORDER</p><h1>@order.Order.Number</h1></div><a class="button button-outline" href="/invoices/@Id">View invoice</a></div>
+        @if(order.Order.Method=="Stripe" && order.Order.PaymentStatus=="Pending" && paymentMessage is not null)
+        {<p class="empty-small" role="status">@paymentMessage</p>}
+        <div class="two-columns">
+            <div class="stack">
+                <OrderLines Detail="order" />
+                @if(order.Order.Status=="Delivered")
+                {
+                    <article class="panel"><h2>Rate your order</h2>
+                        @foreach(var item in order.Items)
+                        {
+                            <form class="review-form" method="post" action="/actions/review/@Id/@item.ProductId">
+                                <AntiforgeryToken /><h3>@item.Name</h3>
+                                <label>Rating<select name="stars" required><option value="">Choose a rating</option>@for(var i=5;i>0;i--){<option value="@i" selected="@(item.Rating==i)">@i out of 5</option>}</select></label>
+                                <label>Review<textarea name="comment" maxlength="500">@item.Comment</textarea></label>
+                                <button class="button button-outline">Save review</button>
+                            </form>
+                        }
+                    </article>
+                }
+            </div>
+            <div class="stack">
+                <LiveTracking OrderId="Id" @rendermode="InteractiveServer" />
+            </div>
+        </div>
+    }
+</section>
+@code {
+    [Parameter] public int Id {get;set;}
+    [SupplyParameterFromQuery] public string? Payment {get;set;}
+    private OrderDetail? detail;
+    private string? paymentMessage;
+    protected override async Task OnParametersSetAsync()
+    {
+        var userId=Http.HttpContext!.User.UserId();
+        detail=await Orders.Detail(Id,userId);
+        paymentMessage=null;
+        if(detail is null){Nav.NotFound();return;}
+        if(detail.Order.Method!="Stripe" || detail.Order.PaymentStatus!="Pending") return;
+
+        try
+        {
+            await StripeCheckout.Refresh(detail.Order);
+            detail=await Orders.Detail(Id,userId);
+            paymentMessage=Payment switch
+            {
+                "returned" or "checked" => "Stripe has not confirmed payment yet. If you already paid, check the status again shortly.",
+                "cancelled" => "You returned from Stripe before Brew & Bite received a payment confirmation.",
+                _ => null
+            };
+        }
+        catch(Exception ex) when(ex is Stripe.StripeException or CafeException)
+        {
+            Log.LogWarning(ex,"Could not check the Stripe status for order {OrderId}",Id);
+            paymentMessage="Stripe payment status is temporarily unavailable. If you already paid, try checking again shortly.";
+        }
+    }
+}

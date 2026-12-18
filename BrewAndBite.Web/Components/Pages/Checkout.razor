@@ -1,0 +1,113 @@
+@page "/checkout"
+@attribute [Authorize]
+@inject CartRepository Carts
+@inject AccountRepository Accounts
+@inject IHttpContextAccessor Http
+@inject StripeCheckout Stripe
+@inject IConfiguration Config
+@inject IWebHostEnvironment Host
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionaryFactory Temp
+<PageTitle>Checkout — Brew &amp; Bite</PageTitle>
+<section class="shell section checkout-shell" data-cart-surface>
+    <a class="text-link back" href="/cart"><i data-lucide="arrow-left"></i> Back to cart</a>
+    <p class="eyebrow">YOUR ORDER</p>
+    <h1 class="mb-4">Checkout</h1>
+    @if(cart is { Lines.Count: 0 }){<div class="empty"><p>Your cart is empty.</p><a href="/menu" class="button button-dark">Browse the menu</a></div>}
+    else if(cart is {} basket && account is {} profile)
+    {
+        var delivery=form.Fulfillment=="Delivery";
+        <div class="two-columns checkout-columns">
+            <form method="post" action="/actions/checkout" class="checkout-form" id="checkout-form">
+                <AntiforgeryToken /><input type="hidden" name="requestId" value="@form.RequestId" />
+                <section class="panel checkout-step">
+                    <h2><i data-lucide="user-round"></i> Contact details</h2>
+                    <div class="form-grid">
+                        <div><label>Full name<input id="checkout-name" name="name" value="@form.Name" autocomplete="name" maxlength="100" required data-trim-required aria-invalid="@Invalid("name")" aria-describedby="@Described("name")" /></label><CheckoutFieldError Field="name" Message="@Error("name")" /></div>
+                        <div><label>Contact number<input id="checkout-phone" name="phone" value="@form.Phone" type="tel" autocomplete="tel" maxlength="30" required data-validate-phone aria-invalid="@Invalid("phone")" aria-describedby="@Described("phone")" /></label><CheckoutFieldError Field="phone" Message="@Error("phone")" /></div>
+                    </div>
+                    <p class="checkout-email"><i data-lucide="mail"></i> <span>@profile.Email</span></p>
+                </section>
+                <section class="panel checkout-step">
+                    <h2><i data-lucide="shopping-bag"></i> Fulfillment</h2>
+                    <label>How would you like your order?
+                        <select id="checkout-fulfillment" name="fulfillment" data-fulfillment required aria-invalid="@Invalid("fulfillment")" aria-describedby="@Described("fulfillment")">
+                            <option selected="@(form.Fulfillment=="Takeaway")">Takeaway</option><option selected="@(form.Fulfillment=="Dine-in")">Dine-in</option><option value="Delivery" selected="@delivery">Home delivery</option>
+                        </select>
+                    </label><CheckoutFieldError Field="fulfillment" Message="@Error("fulfillment")" />
+                    @if(!delivery){<p class="integration-note checkout-delivery-hint"><i data-lucide="map-pin"></i> Select Home delivery to enter an address or attach your location.</p>}
+                    <div class="delivery-panel" data-delivery hidden="@(!delivery)" data-maps-key="@Config["Maps:BrowserKey"]" data-map-id="@Config["Maps:MapId"]">
+                        <h3><i data-lucide="map-pin"></i> Delivery location</h3>
+                        <div><label>Delivery address<textarea id="checkout-address" name="address" autocomplete="street-address" maxlength="400" required="@delivery" data-trim-required aria-invalid="@Invalid("address")" aria-describedby="@Described("address")" placeholder="Street address, apartment or floor">@form.Address</textarea></label><CheckoutFieldError Field="address" Message="@Error("address")" /></div>
+                        <input type="hidden" name="latitude" value="@form.Latitude" /><input type="hidden" name="longitude" value="@form.Longitude" />
+                        <div class="auth-links">
+                            <button type="button" class="button button-outline" data-locate><i data-lucide="locate-fixed"></i> Use my current location</button>
+                            @if(mapsEnabled){<button type="button" class="button button-outline" data-find-address><i data-lucide="map"></i> Find address on map</button>}
+                            <button type="button" class="button button-outline" data-pick-pin><i data-lucide="map-pin-plus"></i> Choose a pin on the map</button>
+                            <a class="text-link" data-open-map href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer"><i data-lucide="map"></i> Open in Google Maps</a>
+                        </div>
+                        @if(!mapsEnabled){<p class="integration-note">Enter your street address and use the map to attach a delivery pin.</p>}
+                        <div data-map-status role="status" aria-live="polite"></div><output class="muted" data-coordinates hidden></output><div data-map class="map-panel" hidden></div>
+                        <div data-pin-preview class="map-panel delivery-pin-map" aria-label="Delivery pin map" hidden></div>
+                        <button type="button" data-use-map-center class="button button-outline mb-2" hidden>Use center of map as pin</button>
+                        <button type="button" data-clear-location class="link-button" hidden>Clear location pin</button>
+                    </div>
+                    <div><label>Instructions <span class="muted">(optional)</span><textarea id="checkout-instructions" name="instructions" maxlength="500" aria-invalid="@Invalid("instructions")" aria-describedby="@Described("instructions")">@form.Instructions</textarea></label><CheckoutFieldError Field="instructions" Message="@Error("instructions")" /></div>
+                </section>
+                <section class="panel checkout-step">
+                    <h2><i data-lucide="credit-card"></i> Payment</h2>
+                    <label class="payment-option"><input id="checkout-payment" name="payment" type="radio" value="Cash" checked="@(form.Payment!="Stripe" || !Stripe.Enabled)" aria-invalid="@Invalid("payment")" aria-describedby="@Described("payment")" /><span>Pay at the café or on delivery</span></label>
+                    <label class="payment-option @(!Stripe.Enabled?"payment-unavailable":"")"><input name="payment" type="radio" value="Stripe" checked="@(Stripe.Enabled && form.Payment=="Stripe")" disabled="@(!Stripe.Enabled)" aria-describedby="stripe-availability" /><span><strong>Pay online with Stripe</strong><small id="stripe-availability">@(Stripe.Enabled?"Continue to Stripe Checkout in test mode.":Host.IsDevelopment()?Stripe.ConfigurationProblem:"Online card payments are currently unavailable.")</small></span><span class="stripe-mark" aria-hidden="true">stripe</span></label>
+                    <CheckoutFieldError Field="payment" Message="@Error("payment")" />
+                    <div data-cart-region="checkout-payment">
+                        @if(basket.CouponError is { } error){<p class="field-error">@error <a href="/cart">Update coupon in cart</a>.</p>}
+                        else if(basket.Lines.Any(line=>!line.Product.InStock || line.Quantity>line.Product.Stock))
+                        {<p class="field-error">Adjust the unavailable quantities before placing your order.</p>}
+                        else {<button class="button button-dark full mt-3" type="submit">Place order <i data-lucide="arrow-right"></i></button>}
+                    </div>
+                </section>
+            </form>
+            <aside class="panel summary checkout-summary" data-cart-region="checkout-summary">
+                <h2>Order summary</h2>
+                @foreach(var line in basket.Lines)
+                {
+                    <div class="summary-line">
+                        @if(line.Product.Image.Length>0){<img class="checkout-thumb" src="@line.Product.Image" alt="" />}
+                        <span>@line.Product.Name</span><strong>@Money(line.Quantity*line.Product.Price)</strong>
+                        <CartQuantity Item="line.Product" Quantity="line.Quantity" ReturnUrl="/checkout" />
+                    </div>
+                }
+                <PriceBreakdown Value="basket.Totals" />
+            </aside>
+        </div>
+    }
+</section>
+@code {
+    private CheckoutForm form=new();
+    private Dictionary<string,string> errors=new();
+    private Cart? cart;
+    private Account? account;
+    private bool mapsEnabled=>!string.IsNullOrWhiteSpace(Config["Maps:BrowserKey"]);
+    private string? Error(string field)=>errors.GetValueOrDefault(field);
+    private string? Invalid(string field)=>Error(field) is null?null:"true";
+    private string? Described(string field)=>Error(field) is null?null:$"checkout-{field}-error";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var context=Http.HttpContext!;
+        var data=Temp.GetTempData(context);
+        if(data[CheckoutFeedback.TempDataKey] is string json)
+        {
+            var saved=System.Text.Json.JsonSerializer.Deserialize<CheckoutFeedback>(json);
+            if(saved is not null){form=saved.Form;errors=saved.Errors;form.Name??="";form.Phone??="";}
+            data.Save();
+        }
+        var id=context.User.UserId();
+        account=await Accounts.Find(id);
+        cart=await Carts.Get(id);
+        if(form.RequestId==Guid.Empty) form.RequestId=Guid.NewGuid();
+        form.Name??=account?.Name;
+        form.Phone??=account?.Phone;
+        form.Fulfillment??="Takeaway";
+        form.Payment??="Cash";
+    }
+}

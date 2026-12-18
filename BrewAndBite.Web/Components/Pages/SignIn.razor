@@ -1,0 +1,42 @@
+@page "/account"
+@inject FirebaseAuthSettings Firebase
+@inject IHttpContextAccessor Http
+@inject NavigationManager Navigation
+<PageTitle>Sign in — Brew &amp; Bite</PageTitle>
+<section class="shell section account-shell">
+    <div class="account-art"><p class="eyebrow">BREW &amp; BITE</p><h2>Your usual awaits.</h2></div>
+    <div class="account-card">
+        <p class="eyebrow">MY ACCOUNT</p><h1>Sign in</h1>
+        @if(Registered){<p class="auth-notice" role="status">Your account is ready. Sign in to continue.</p>}
+        @if(LoggedOut is "true" or "1"){<p class="auth-notice" role="status">You have signed out.</p>}
+        @if(!Firebase.Ready){<p class="empty">Account sign-in is temporarily unavailable.</p>}
+        else
+        {
+            <form method="post" action="/auth/session" data-auth="login" @attributes="Firebase.BrowserAttributes">
+                <AntiforgeryToken />
+                <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                <label>Email address<input type="email" data-email autocomplete="email" required maxlength="320" /></label>
+                <PasswordField Id="signin-password" />
+                <div data-auth-message role="status" aria-live="polite"></div>
+                <noscript><p class="field-error">Enable JavaScript to sign in securely with Firebase.</p></noscript>
+                <button type="submit" disabled class="button button-dark full">Sign in</button>
+                <button type="button" disabled class="link-button mt-3" data-auth-action="verify" hidden>Resend verification email</button>
+                @if(Firebase.GoogleEnabled){<button type="button" disabled class="button button-outline full mt-3" data-auth-action="google">Continue with Google</button>}
+            </form>
+        }
+        <div class="auth-links">
+            <a class="text-link" data-enhance-nav="false" href="@AccountNavigation.Link("/register",ReturnUrl)">Create Account</a>
+            <a class="text-link" data-enhance-nav="false" href="@AccountNavigation.Link("/forgot-password",ReturnUrl)">Forgot Password?</a>
+        </div>
+    </div>
+</section>
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl {get;set;}
+    [SupplyParameterFromQuery] public bool Registered {get;set;}
+    [SupplyParameterFromQuery] public string? LoggedOut {get;set;}
+    protected override void OnInitialized()
+    {
+        if(Http.HttpContext?.User is {Identity.IsAuthenticated:true} user)
+            Navigation.NavigateTo(AccountNavigation.Destination(user));
+    }
+}

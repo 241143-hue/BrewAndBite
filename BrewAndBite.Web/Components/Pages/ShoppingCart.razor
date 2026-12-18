@@ -1,0 +1,44 @@
+@page "/cart"
+@attribute [Authorize]
+@inject CartRepository Carts
+@inject IHttpContextAccessor Http
+<PageTitle>Your cart — Brew &amp; Bite</PageTitle>
+<section class="shell section" data-cart-surface>
+    <div class="section-heading"><div><p class="eyebrow">YOUR ORDER</p><h1>Shopping cart</h1></div><a href="/menu" class="text-link">Continue browsing <i data-lucide="arrow-up-right"></i></a></div>
+    <div data-cart-region="cart-content">
+    @if(cart is { Lines.Count: 0 }){<div class="empty"><p>Your cart is empty.</p><a href="/menu" class="button button-dark">Browse the menu</a></div>}
+    else if(cart is { } basket)
+    {
+        <div class="two-columns">
+            <div class="panel">
+                @foreach(var line in basket.Lines)
+                {
+                    <article class="cart-line">
+                        <img src="@(string.IsNullOrEmpty(line.Product.Image)?"/images/hero.jpg":line.Product.Image)" alt="" />
+                        <div><h3><a href="/menu/@line.Product.Id">@line.Product.Name</a></h3><p>@Money(line.Product.Price) each</p>
+                            @if(!line.Product.InStock || line.Product.Stock<line.Quantity){<p class="field-error">The requested quantity is unavailable.</p>}
+                        </div>
+                        <div class="cart-quantity">
+                            <CartQuantity Item="line.Product" Quantity="line.Quantity" ReturnUrl="/cart" ShowRemove="true" />
+                            <strong>@Money(line.Quantity*line.Product.Price)</strong>
+                        </div>
+                    </article>
+                }
+            </div>
+            <aside class="panel summary"><h2>Order summary</h2><PriceBreakdown Value="basket.Totals" />
+                <form method="post" action="/actions/coupon">
+                    <AntiforgeryToken />
+                    <label>Coupon code<input name="code" maxlength="30" data-coupon-code data-cart-draft value="@basket.CouponCode" /></label>
+                    @if(basket.CouponError is { } error){<p class="field-error">@error</p>}
+                    <button class="button button-outline full">Apply or remove code</button>
+                </form>
+                @if(basket.CouponError is null && basket.Lines.All(l=>l.Product.InStock && l.Quantity<=l.Product.Stock)){<a class="button button-dark full mt-3" href="/checkout">Checkout <i data-lucide="arrow-right"></i></a>}
+            </aside>
+        </div>
+    }
+    </div>
+</section>
+@code {
+    private Cart? cart;
+    protected override async Task OnInitializedAsync()=>cart=await Carts.Get(Http.HttpContext!.User.UserId());
+}

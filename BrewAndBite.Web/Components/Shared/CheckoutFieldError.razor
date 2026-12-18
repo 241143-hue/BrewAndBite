@@ -1,0 +1,8 @@
+@if(Message is not null)
+{
+    <span class="field-error field-feedback" id="@($"checkout-{Field}-error")" data-field-error>@Message</span>
+}
+@code {
+    [Parameter,EditorRequired] public string Field {get;set;}="";
+    [Parameter] public string? Message {get;set;}
+}

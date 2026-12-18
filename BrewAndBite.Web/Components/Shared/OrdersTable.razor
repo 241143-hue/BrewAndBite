@@ -1,0 +1,11 @@
+@if(Rows.Count==0){<p class="muted empty-small">No orders to display.</p>}
+else{
+    <div class="table-responsive"><table class="cafe-table">
+        <thead><tr><th>Order</th>@if(Management){<th>Customer</th>}<th>Date (UTC)</th><th>Fulfillment</th><th>Status</th><th>Total</th></tr></thead>
+        <tbody>@foreach(var o in Rows){<tr><td><a href="@($"{(Management?"/admin":"")}/orders/{o.Id}")">@o.Number</a></td>@if(Management){<td>@o.Name</td>}<td>@o.CreatedAt.ToString("MMM d, yyyy")</td><td>@o.Fulfillment</td><td><StatusBadge Value="@o.Status" /></td><td>@Money(o.Total)</td></tr>}</tbody>
+    </table></div>
+}
+@code {
+    [Parameter,EditorRequired] public IReadOnlyList<OrderRow> Rows {get;set;}=[];
+    [Parameter] public bool Management {get;set;}
+}

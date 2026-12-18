@@ -1,0 +1,19 @@
+@page "/admin/payments"
+@inject OrderRepository Orders
+<PageTitle>Payments — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Payments</h1></div>
+<article class="panel">
+    <form class="filter-form" method="get" action="/admin/payments">
+        <label>Search<input type="search" name="q" value="@Search" maxlength="200" placeholder="Order, customer or Stripe reference" /></label>
+        <label>Status<select name="status"><option value="">All statuses</option>@foreach(var s in statuses){<option selected="@(Status==s)">@s</option>}</select></label>
+        <button class="button button-outline">Filter</button>
+    </form>
+    <PaymentsTable Rows="orders" Management="true" />
+</article>
+@code {
+    [SupplyParameterFromQuery(Name="q")] public string? Search {get;set;}
+    [SupplyParameterFromQuery] public string? Status {get;set;}
+    private readonly string[] statuses=["Pending","Paid","Failed","Cancelled"];
+    private List<OrderRow> orders=[];
+    protected override async Task OnParametersSetAsync()=>orders=await Orders.List(null,Search ?? "",payment:Status ?? "",recentPayment:true);
+}

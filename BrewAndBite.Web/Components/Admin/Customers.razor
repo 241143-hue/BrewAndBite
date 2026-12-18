@@ -1,0 +1,22 @@
+@page "/admin/customers"
+@attribute [Authorize(Roles="Admin")]
+@inject AccountRepository Accounts
+<PageTitle>Customers — Brew &amp; Bite Admin</PageTitle>
+<div class="section-heading"><h1>Customers</h1></div>
+<article class="panel">
+    <form class="filter-form" method="get" action="/admin/customers">
+        <label>Search<input type="search" name="q" value="@Search" maxlength="120" placeholder="Name or email" /></label>
+        <label>Access<select name="access"><option value="">All customers</option><option value="enabled" selected="@(Access=="enabled")">Enabled</option><option value="disabled" selected="@(Access=="disabled")">Disabled</option></select></label>
+        <button class="button button-outline">Filter</button>
+    </form>
+    @if(customers.Count==0){<p class="muted">No matching customers.</p>}
+    else{<div class="table-responsive"><table class="cafe-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Access</th></tr></thead>
+        <tbody>@foreach(var c in customers){<tr><td><a href="/admin/customers/@c.Id">@c.Name</a></td><td>@c.Email</td><td>@c.Phone</td><td><StatusBadge Value="@(c.Enabled?"Enabled":"Disabled")" /></td></tr>}</tbody>
+    </table></div>}
+</article>
+@code {
+    [SupplyParameterFromQuery(Name="q")] public string? Search {get;set;}
+    [SupplyParameterFromQuery] public string? Access {get;set;}
+    private List<Account> customers=[];
+    protected override async Task OnParametersSetAsync()=>customers=await Accounts.Customers(Search ?? "",Access ?? "");
+}
